@@ -1,0 +1,17 @@
+{
+  "id": "com.111330.xiaohongshu",
+  "name": "小红书下载",
+  "version": "1.0.19",
+  "description": "小红书 / Rednote 笔记下载：图文原图（PNG/JPG/WEBP）、视频、实况照片、文案和离线网页一次保存；支持国内版（xiaohongshu.com）与海外版 Rednote（rednote.com）切换及链接自动识别，账号与登录态互相隔离。支持分享文案批量解析、博主主页笔记批量下载、收藏博主，可在插件里打开对应网页并一键解析当前笔记。",
+  "author": "111330.com",
+  "homepage": "https://111330.com",
+  "icon": "icon.png",
+  "standalone": true,
+  "main": "main.js",
+  "minAppVersion": "2.13.0",
+  "permissions": [
+    "downloads:read",
+    "accounts:read",
+    "cookies:read"
+  ]
+}

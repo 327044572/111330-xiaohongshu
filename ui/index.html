@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>小红书下载</title>
+  <link rel="stylesheet" href="../kit/ui/kit.css">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body class="kit">
+  <header class="kit-header">
+    <div class="kit-brand">
+      <img src="../icon.png" alt="">
+      <h1 data-kit-text="title">小红书下载</h1>
+      <span class="kit-muted" data-kit-text="version"></span>
+    </div>
+    <nav class="kit-tabs">
+      <button class="kit-tab active" data-view="parse">链接下载</button>
+      <button class="kit-tab" data-view="profile">博主</button>
+      <button class="kit-tab" data-view="jobs">任务 <span class="kit-count kit-hidden" id="job-count"></span></button>
+      <button class="kit-tab" data-view="history">历史</button>
+      <button class="kit-tab" data-view="settings">设置</button>
+    </nav>
+    <div class="kit-header-actions">
+      <span class="kit-badge" id="whoami">登录状态读取中…</span>
+      <button class="kit-btn sm ghost" data-kit="open-dir">打开下载目录</button>
+    </div>
+  </header>
+
+  <main class="kit-main">
+    <div class="kit-banner warn kit-hidden" id="verify-banner">
+      <div class="kit-grow">
+        <strong id="verify-title">需要登录小红书</strong>
+        <div id="verify-text" class="verify-text"></div>
+      </div>
+      <div class="kit-row nowrap">
+        <button class="kit-btn sm primary" id="verify-login">在插件里登录小红书</button>
+        <button class="kit-btn sm ghost" id="verify-close">关闭</button>
+      </div>
+    </div>
+
+    <!-- 链接下载 -->
+    <section class="kit-view active" id="view-parse">
+      <div class="kit-card">
+        <div class="kit-card-body kit-hero">
+          <textarea id="input" class="kit-textarea" rows="4" placeholder="粘贴小红书或 Rednote 笔记链接、xhslink 分享短链或分享文案，自动识别国内版 / 海外版，一次可以粘贴多条（Ctrl+Enter 解析）"></textarea>
+          <div class="kit-row">
+            <button class="kit-btn primary" id="btn-parse">解析预览</button>
+            <button class="kit-btn" id="btn-paste">粘贴并解析</button>
+            <button class="kit-btn ghost kit-hidden" id="btn-parse-stop">停止</button>
+            <button class="kit-btn ghost" id="btn-clear">清空结果</button>
+            <button class="kit-btn ghost" id="btn-browser" title="用当前账号在软件里浏览小红书（外部浏览器掉线时用这个），顶部地址栏可以粘贴笔记或博主链接">在软件里打开网页</button>
+            <span class="kit-spacer"></span>
+            <span class="kit-muted" id="parse-status"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="kit-banner info kit-hidden" id="clip-banner">
+        <span class="kit-grow kit-ellipsis" id="clip-text"></span>
+        <button class="kit-btn sm primary" id="clip-parse">解析</button>
+        <button class="kit-btn sm ghost" id="clip-ignore">忽略</button>
+      </div>
+
+      <div class="kit-card">
+        <div class="kit-card-body options">
+          <label class="opt">站点版本
+            <select class="kit-select" data-setting="site" id="site-select">
+              <option value="cn">小红书国内版（xiaohongshu.com）</option>
+              <option value="rednote">Rednote 海外版（rednote.com）</option>
+            </select>
+          </label>
+          <label class="opt">图片格式
+            <select class="kit-select" data-setting="imageFormat">
+              <option value="png">PNG（无损）</option>
+              <option value="jpg">JPG（体积小）</option>
+              <option value="webp">WEBP</option>
+              <option value="auto">原图直出</option>
+            </select>
+          </label>
+          <label class="opt">视频
+            <select class="kit-select" data-setting="videoCodec">
+              <option value="h264">H.264 优先（兼容性最好）</option>
+              <option value="best">最高画质</option>
+            </select>
+          </label>
+          <label class="kit-check"><input type="checkbox" data-setting="downloadLive"> 下载实况照片</label>
+          <label class="kit-check"><input type="checkbox" data-setting="saveText"> 保存文案.txt</label>
+          <label class="kit-check"><input type="checkbox" data-setting="saveHtml"> 保存离线网页</label>
+          <label class="kit-check"><input type="checkbox" data-setting="saveCover"> 视频笔记保存封面</label>
+          <hr class="kit-divider">
+          <div id="account"></div>
+          <div class="kit-muted" style="font-size:12px;line-height:1.6">
+            小红书同一个账号在网页上只保留一个登录：在插件里登录或用保持器账号后，<strong>外面的浏览器会掉线，这是小红书的限制</strong>。
+            要在软件里看网页、复制笔记或博主链接，用上面的「在软件里打开网页」；不想重新登录，也可以用「导入 cookies.txt」把浏览器里的登录搬过来。
+          </div>
+        </div>
+      </div>
+
+      <div id="errors"></div>
+      <div id="results" class="kit-stack"></div>
+
+      <div class="kit-empty" id="parse-empty">
+        <div class="kit-empty-icon">📕</div>
+        <div class="kit-empty-title">粘贴链接开始下载</div>
+        <div>支持这些链接：</div>
+        <div class="support-list">
+          <span class="kit-chip">笔记 xiaohongshu.com/explore/…</span>
+          <span class="kit-chip">Rednote rednote.com/…</span>
+          <span class="kit-chip">分享短链 xhslink.com/…</span>
+          <span class="kit-chip">图文 · 视频 · 实况照片</span>
+        </div>
+        <div class="kit-muted">小红书和 Rednote 账号不互通：请在「站点版本」切换默认版本，粘贴 rednote.com 链接也会自动识别并使用独立的登录会话。</div>
+      </div>
+    </section>
+
+    <!-- 博主 -->
+    <section class="kit-view" id="view-profile">
+      <div class="kit-card">
+        <div class="kit-card-body kit-hero">
+          <div class="kit-row">
+            <input class="kit-input kit-grow" id="profile-input" placeholder="博主主页链接或分享链接">
+            <button class="kit-btn primary" id="btn-profile">读取笔记</button>
+            <button class="kit-btn" id="btn-follow">收藏博主</button>
+          </div>
+          <div class="kit-muted hint-line">
+            先读取首屏笔记，可以继续加载更多，最多 <span id="max-profile">300</span> 篇（可在设置里调整）。下载格式和「链接下载」页的选项相同。
+            <span id="profile-status"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="kit-card">
+        <div class="kit-card-header">
+          <h3>收藏的博主</h3>
+          <span class="kit-sub" id="blogger-sub"></span>
+        </div>
+        <div class="kit-card-body flush" id="bloggers"></div>
+      </div>
+
+      <div id="profile-result" class="kit-stack"></div>
+      <div class="kit-empty" id="profile-empty">
+        <div class="kit-empty-icon">👤</div>
+        <div class="kit-empty-title">批量下载一个博主的笔记</div>
+        <div>粘贴博主主页链接读取笔记，勾选后下载；已经下载过的会自动标出来。</div>
+      </div>
+    </section>
+
+    <!-- 任务 -->
+    <section class="kit-view" id="view-jobs">
+      <div class="kit-card">
+        <div class="kit-card-header">
+          <h3>下载任务</h3>
+          <span class="kit-sub">关闭窗口后任务会继续进行</span>
+          <span class="kit-spacer"></span>
+          <button class="kit-btn sm ghost" id="btn-clear-jobs">清除已结束</button>
+        </div>
+        <div class="job-filters" id="job-filters"></div>
+        <div class="kit-card-body flush" id="jobs"></div>
+      </div>
+    </section>
+
+    <!-- 历史 -->
+    <section class="kit-view" id="view-history">
+      <div class="kit-card">
+        <div class="kit-card-body" id="history"></div>
+      </div>
+    </section>
+
+    <!-- 设置 -->
+    <section class="kit-view" id="view-settings">
+      <div class="kit-card">
+        <div class="kit-card-header"><h3>下载位置</h3></div>
+        <div class="kit-card-body kit-form">
+          <div class="kit-field">
+            <label>保存到</label>
+            <div class="kit-row nowrap">
+              <input class="kit-input kit-grow" data-setting="downloadDir" readonly placeholder="默认：客户端下载目录">
+              <button class="kit-btn" data-pick-dir="downloadDir">选择…</button>
+              <button class="kit-btn ghost" id="btn-reset-dir">恢复默认</button>
+            </div>
+            <div class="kit-hint">当前：<span data-kit-text="download-dir"></span>。每篇笔记一个文件夹：博主昵称 / 发布日期_标题。</div>
+          </div>
+          <label class="kit-check"><input type="checkbox" data-setting="folderByAuthor"> 按博主昵称建文件夹</label>
+          <label class="kit-check"><input type="checkbox" data-setting="skipDownloaded"> 跳过已经下载过的笔记（文件还在时）</label>
+          <label class="kit-check"><input type="checkbox" data-setting="watchClipboard"> 切回窗口时识别剪贴板里的小红书链接</label>
+        </div>
+      </div>
+
+      <div class="kit-card">
+        <div class="kit-card-header"><h3>下载与读取</h3></div>
+        <div class="kit-card-body kit-form">
+          <div class="kit-field">
+            <label>同时下载</label>
+            <select class="kit-select" data-setting="concurrency">
+              <option value="1">1 篇</option>
+              <option value="2">2 篇</option>
+              <option value="3">3 篇</option>
+              <option value="4">4 篇</option>
+              <option value="5">5 篇</option>
+            </select>
+          </div>
+          <div class="kit-field">
+            <label>博主最多读取</label>
+            <input class="kit-input narrow" type="number" min="10" max="3000" data-setting="maxProfileNotes">
+            <div class="kit-hint">加载更多就是在后台打开博主主页往下翻，笔记很多时会慢一些；每次打开页面之间会停顿一下，避免访问太快被小红书限制。</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="kit-card">
+        <div class="kit-card-body kit-muted about">
+          小红书下载在后台打开小红书官方网页，读取页面自带的笔记数据，内容权限以当前登录的账号为准；小红书要求登录或安全验证时，请按提示处理后再试。
+          下载的内容版权归原作者所有，请仅用于个人学习与备份，转载请取得作者授权。
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="kit-footer"></footer>
+
+  <script src="../kit/ui/kit.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
